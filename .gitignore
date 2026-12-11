@@ -9,3 +9,6 @@ coverage/
 *.log
 
 .vercel/
+
+.pnpm-store/
+Small-Business-Inventory-Management/
