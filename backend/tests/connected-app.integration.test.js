@@ -10,6 +10,7 @@ import { salesComparison, salesPeriods } from '../../src/features/dashboard/sale
 import { toProduct } from '../../src/features/products/productUtils.js';
 import { disconnectDatabase } from '../config/database.js';
 import { getEnv } from '../config/env.js';
+import { User } from '../models/index.js';
 import { createServerlessApp } from '../serverless.js';
 
 test('monthly sales comparison aligns current and previous periods across a year boundary', () => {
@@ -22,7 +23,7 @@ test('monthly sales comparison aligns current and previous periods across a year
   assert.deepEqual(rows.map(({ revenue, previous }) => [revenue, previous]), [[0, 30.5], [14.25, 0]]);
 });
 
-test('frontend proxy and serverless API share authenticated catalog data and record stock edits', {
+test('the connected workspace persists catalog, stock, purchases, sales, reports and settings', {
   skip: process.env.RUN_MONGODB_INTEGRATION !== '1' && 'Set RUN_MONGODB_INTEGRATION=1 to launch a temporary replica set.',
   timeout: 120_000,
 }, async () => {
@@ -44,11 +45,16 @@ test('frontend proxy and serverless API share authenticated catalog data and rec
     });
     await frontend.listen();
     const origin = `http://127.0.0.1:${frontend.httpServer.address().port}`;
-    const request = (route, { method = 'GET', body, cookie } = {}) => fetch(`${origin}/api${route}`, {
+    const request = (route, { method = 'GET', body, cookie, key } = {}) => fetch(`${origin}/api${route}`, {
       method,
-      headers: { ...(body && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }) },
+      headers: { ...(body && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }), ...(key && { 'Idempotency-Key': key }) },
       body: body && JSON.stringify(body),
     });
+    async function read(route, options, status = 200) {
+      const response = await request(route, options);
+      assert.equal(response.status, status, await response.clone().text());
+      return (await response.json()).data;
+    }
 
     const productsPage = await fetch(`${origin}/products`);
     assert.equal(productsPage.status, 200);
@@ -73,7 +79,7 @@ test('frontend proxy and serverless API share authenticated catalog data and rec
     const categoryId = (await category.json()).data.id;
     const added = await request('/products', {
       method: 'POST', cookie,
-      body: { name: 'Notebook', sku: 'NB-01', category: categoryId, description: 'Hard cover', purchasePrice: '2.1250', sellingPrice: '4.50', currency: 'INR', quantity: 3, minimumStock: 2 },
+      body: { name: 'Notebook', sku: 'NB-01', category: categoryId, description: 'Hard cover', unit: 'box', purchasePrice: '2.1250', sellingPrice: '4.50', currency: 'INR', quantity: 3, minimumStock: 2 },
     });
     assert.equal(added.status, 201, await added.clone().text());
     const product = toProduct((await added.json()).data);
@@ -90,6 +96,7 @@ test('frontend proxy and serverless API share authenticated catalog data and rec
     assert.equal(record.quantity, 1);
     assert.equal(record.minimumStock, 2);
     assert.equal(record.description, 'Hard cover');
+    assert.equal(record.unit, 'box');
     const stale = await request(`/products/${product.id}`, {
       method: 'PUT', cookie,
       body: { name: 'Stale update', stockAdjustment: { quantity: 2, expectedQuantity: 3 } },
@@ -114,11 +121,73 @@ test('frontend proxy and serverless API share authenticated catalog data and rec
     assert.equal(secondWorkspace.status, 201);
     const otherCookie = secondWorkspace.headers.get('set-cookie').split(';')[0];
     assert.equal((await request(`/products/${product.id}`, { cookie: otherCookie })).status, 404);
+
+    const supplier = await read('/suppliers', {
+      method: 'POST', cookie, body: { name: 'Paper Company', email: 'paper@example.invalid', phone: '555-0182', address: 'First Street' },
+    }, 201);
+    const renamedSupplier = await read(`/suppliers/${supplier.id}`, { method: 'PUT', cookie, body: { name: 'Paper & Pens' } });
+    assert.equal(renamedSupplier.email, 'paper@example.invalid');
+    assert.equal(renamedSupplier.phone, '555-0182');
+    const clearedSupplier = await read(`/suppliers/${supplier.id}`, { method: 'PUT', cookie, body: { email: '', address: '' } });
+    assert.equal(clearedSupplier.email, undefined);
+    assert.equal(clearedSupplier.address?.street, undefined);
+    assert.equal((await request(`/categories/${categoryId}`, { method: 'DELETE', cookie })).status, 409);
+
+    const adjustment = { product: product.id, quantity: 1, reason: 'Cycle count' };
+    const adjustmentOptions = { method: 'POST', cookie, body: adjustment, key: 'test-adjustment-1' };
+    const adjustments = await Promise.all([
+      request('/inventory/stock-in', adjustmentOptions),
+      request('/inventory/stock-in', adjustmentOptions),
+    ]);
+    assert.deepEqual(adjustments.map(({ status }) => status).sort(), [200, 201]);
+    for (const response of adjustments) assert.equal((await response.json()).data.product.quantity, 2);
+    assert.equal((await request('/inventory/stock-out', adjustmentOptions)).status, 409);
+    const purchaseBody = { supplier: supplier.id, purchaseNumber: 'PUR-042', items: [{ product: product.id, quantity: 3, purchasePrice: '2.50' }], paymentStatus: 'paid' };
+    const purchase = await read('/purchases', { method: 'POST', cookie, body: purchaseBody }, 201);
+    assert.equal(purchase.totalAmount, '7.5');
+    assert.equal((await request('/purchases', { method: 'POST', cookie, body: purchaseBody })).status, 409);
+    assert.equal((await read(`/purchases?supplier=${supplier.id}`, { cookie }))[0].id, purchase.id);
+    assert.deepEqual(await read('/purchases', { cookie: otherCookie }), []);
+
+    const saleBody = { items: [{ product: product.id, quantity: 4 }], paymentMethod: 'card' };
+    const sale = await read('/sales', { method: 'POST', cookie, body: saleBody, key: 'test-sale-1' }, 201);
+    assert.equal(sale.totalAmount, '18');
+    const replay = await read('/sales', { method: 'POST', cookie, body: saleBody, key: 'test-sale-1' });
+    assert.equal(replay.id, sale.id);
+    assert.equal((await request('/sales', { method: 'POST', cookie, body: saleBody })).status, 409);
+    const history = await read(`/inventory/movements?product=${product.id}`, { cookie });
+    assert.equal(history.length, 5);
+    assert.equal(history[0].newStock, 1);
+    assert.equal(history[0].productName, 'Large notebook');
+    assert.equal(history[0].actorName, registration.name);
+    assert.equal((await read('/inventory?status=low_stock', { cookie }))[0].id, product.id);
+    assert.equal((await read('/reports/sales?interval=month', { cookie }))[0].transactions, 1);
+    assert.equal((await read('/reports/top-products', { cookie }))[0].quantitySold, 4);
+    assert.deepEqual(await read('/reports/purchases', { cookie }), [
+      { paymentStatus: 'paid', currency: 'INR', purchases: 1, totalAmount: '7.5' },
+    ]);
+    assert.deepEqual(await read('/reports/purchases?endDate=2000-01-01T00:00:00Z', { cookie }), []);
+
+    const staffEmail = 'staff@example.invalid';
+    const owner = await User.findOne({ email: registration.email });
+    await User.create({ name: 'Staff member', email: staffEmail, password, role: 'staff', businessId: owner._id });
+    const staffLogin = await request('/auth/login', { method: 'POST', body: { email: staffEmail, password } });
+    assert.equal(staffLogin.status, 200);
+    const staffCookie = staffLogin.headers.get('set-cookie').split(';')[0];
+    assert.equal((await request('/reports/purchases', { cookie: staffCookie })).status, 403);
+    assert.equal((await request('/auth/me', { method: 'PATCH', cookie: staffCookie, body: { businessName: 'Invalid edit' } })).status, 403);
+    assert.equal((await read('/auth/me', { method: 'PATCH', cookie: staffCookie, body: { name: 'Updated staff' } })).user.name, 'Updated staff');
+    const updated = await read('/auth/me', { method: 'PATCH', cookie, body: { name: 'Updated owner', businessName: 'Updated workspace' } });
+    assert.equal(updated.user.businessName, 'Updated workspace');
+    assert.equal((await read('/auth/me', { cookie })).user.name, 'Updated owner');
+
     const reLogin = await request('/auth/login', { method: 'POST', body: { email: registration.email, password } });
     assert.equal(reLogin.status, 200);
     const newCookie = reLogin.headers.get('set-cookie').split(';')[0];
     assert.equal((await request(`/products/${product.id}`, { method: 'DELETE', cookie: newCookie })).status, 200);
     assert.deepEqual((await (await request('/products', { cookie: newCookie })).json()).data, []);
+    assert.equal((await read(`/categories/${categoryId}`, { method: 'DELETE', cookie })).status, 'inactive');
+    assert.equal((await read(`/suppliers/${supplier.id}`, { method: 'DELETE', cookie })).status, 'inactive');
     const logout = await request('/auth/logout', { method: 'POST', cookie: newCookie });
     assert.equal(logout.status, 204);
     assert.match(logout.headers.get('set-cookie'), /invtrack_session=;/);

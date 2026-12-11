@@ -116,7 +116,7 @@ export async function createSale(businessId, userId, input, idempotencyKey) {
         const updated = await Product.findOneAndUpdate(
           { _id: product._id, businessId, status: 'active', quantity: { $gte: quantity } },
           { $inc: { quantity: -quantity } },
-          { new: true, runValidators: true, session },
+          { returnDocument: 'after', runValidators: true, session },
         );
         if (!updated) throw conflict('Insufficient stock for one or more products.', 'INSUFFICIENT_STOCK');
         await StockMovement.create([{

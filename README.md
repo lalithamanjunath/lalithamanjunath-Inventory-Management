@@ -1,6 +1,6 @@
 # Small Business Inventory Management System
 
-This project contains the preserved React/Vite/Tailwind frontend, the Phase 2 Express/Mongoose scaffold, and the approved Phase 3 Dashboard and Products slice. The frontend remains at the repository root; backend code and dependencies are isolated in `backend/`.
+Stockroom is a small-business inventory workspace built with React, Vite, Tailwind, Express, and MongoDB. The frontend is at the repository root, and the API is in `backend/`.
 
 The supplied public GitHub repository was inspected read-only and is empty. No changes were pushed to or merged into it.
 
@@ -31,9 +31,13 @@ The supplied public GitHub repository was inspected read-only and is empty. No c
 └── pnpm-workspace.yaml
 ```
 
-## Current frontend stage
+## Workspace features
 
-Sign-in, registration, Dashboard, and Products use the Express API. Products persist in MongoDB, and stock edits record movements in the same transaction as the product update. The remaining sidebar screens are staged placeholders.
+- Manage products, categories, and suppliers, including supplier purchase history.
+- Track current stock, record stock in and out, and see movement history and low-stock notifications.
+- Receive purchases, record sales, and print itemized receipts. Purchases add stock when received, and sales check availability before committing.
+- Filter sales, best-selling products, and received purchases by date. View current inventory valuation and stock totals.
+- Edit your display name in Settings. Workspace owners can also rename the business.
 
 ## Configure local environments
 
@@ -111,7 +115,7 @@ pnpm.cmd build
 pnpm.cmd test:backend
 ```
 
-To also run the integration test, let `mongodb-memory-server` launch a temporary replica set. It uses a cached MongoDB executable or downloads one when needed. Set `MONGOMS_SYSTEM_BINARY` to use an existing `mongod.exe` and `MONGOMS_VERSION` to its version. The test checks real pagination, stock rollback, and persistence across a database restart using isolated test data.
+To also run the integration tests, let `mongodb-memory-server` launch a temporary replica set. It uses a cached MongoDB executable or downloads one when needed. Set `MONGOMS_SYSTEM_BINARY` to use an existing `mongod.exe` and `MONGOMS_VERSION` to its version. The tests cover authentication, tenant isolation, catalog settings, stock rollback, duplicate submissions, purchases, sales, reports, and persistence across a database restart using isolated test data.
 
 ```powershell
 $env:RUN_MONGODB_INTEGRATION = '1'

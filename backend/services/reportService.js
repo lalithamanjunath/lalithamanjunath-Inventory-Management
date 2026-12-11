@@ -2,17 +2,6 @@ import mongoose from 'mongoose';
 import { Product, Purchase, Sale, StockMovement } from '../models/index.js';
 import { parseDateRange } from '../utils/pagination.js';
 
-function ensureDateRange(query) {
-  const range = parseDateRange(query);
-  if (query.startDate && query.endDate && range.$gte > range.$lte) {
-    const error = new Error('startDate must be earlier than or equal to endDate.');
-    error.statusCode = 400;
-    error.code = 'VALIDATION_ERROR';
-    throw error;
-  }
-  return range;
-}
-
 export async function getDashboardReport(businessId) {
   const [productStats, salesStats, lowStockCount, [recentSales, recentPurchases, recentMovements]] = await Promise.all([
     Product.aggregate([
@@ -60,7 +49,7 @@ export async function getDashboardReport(businessId) {
 }
 
 export async function getSalesReport(businessId, query) {
-  const dateRange = ensureDateRange(query);
+  const dateRange = parseDateRange(query);
   const match = { businessId: Sale.db.base.Types.ObjectId.createFromHexString(String(businessId)), status: 'completed' };
   if (Object.keys(dateRange).length) match.saleDate = dateRange;
   return Sale.aggregate([
@@ -69,9 +58,10 @@ export async function getSalesReport(businessId, query) {
       _id: { $dateTrunc: { date: '$saleDate', unit: query.interval ?? 'day', timezone: 'UTC' } },
       totalSales: { $sum: '$totalAmount' },
       transactions: { $sum: 1 },
+      currency: { $first: '$currency' },
     } },
     { $sort: { _id: 1 } },
-    { $project: { _id: 0, period: '$_id', totalSales: 1, transactions: 1 } },
+    { $project: { _id: 0, period: '$_id', totalSales: 1, transactions: 1, currency: 1 } },
   ]);
 }
 
@@ -86,6 +76,7 @@ export async function getInventoryReport(businessId) {
       inventoryValue: { $sum: { $multiply: ['$purchasePrice', { $toDecimal: '$quantity' }] } },
       lowStockCount: { $sum: { $cond: [{ $lte: ['$quantity', '$minimumStock'] }, 1, 0] } },
       outOfStockCount: { $sum: { $cond: [{ $eq: ['$quantity', 0] }, 1, 0] } },
+      currency: { $first: '$currency' },
     } },
   ]);
   const byCategory = await Product.aggregate([
@@ -98,7 +89,7 @@ export async function getInventoryReport(businessId) {
     } },
     { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'categoryInfo' } },
     { $unwind: { path: '$categoryInfo', preserveNullAndEmptyArrays: true } },
-    { $project: { _id: 0, category: { $ifNull: ['$categoryInfo.name', 'Uncategorized'] }, productCount: 1, quantity: 1, inventoryValue: 1 } },
+    { $project: { _id: 0, categoryId: '$_id', category: { $ifNull: ['$categoryInfo.name', 'Uncategorized'] }, productCount: 1, quantity: 1, inventoryValue: 1 } },
     { $sort: { category: 1 } },
   ]);
   return { ...(totals ?? { totalProducts: 0, totalStockQuantity: 0, inventoryValue: '0', lowStockCount: 0, outOfStockCount: 0 }), byCategory };
@@ -106,7 +97,7 @@ export async function getInventoryReport(businessId) {
 
 export async function getTopProductsReport(businessId, query) {
   const match = { businessId: new mongoose.Types.ObjectId(String(businessId)), status: 'completed' };
-  const dateRange = ensureDateRange(query);
+  const dateRange = parseDateRange(query);
   if (Object.keys(dateRange).length) match.saleDate = dateRange;
   const limit = Math.min(query.limit ?? 10, 100);
   return Sale.aggregate([
@@ -118,9 +109,29 @@ export async function getTopProductsReport(businessId, query) {
       sku: { $first: '$items.sku' },
       quantitySold: { $sum: '$items.quantity' },
       revenue: { $sum: '$items.lineTotal' },
+      currency: { $first: '$currency' },
     } },
     { $sort: { quantitySold: -1, revenue: -1, _id: 1 } },
     { $limit: limit },
-    { $project: { _id: 0, productId: '$_id', name: 1, sku: 1, quantitySold: 1, revenue: 1 } },
+    { $project: { _id: 0, productId: '$_id', name: 1, sku: 1, quantitySold: 1, revenue: 1, currency: 1 } },
+  ]);
+}
+
+export function getPurchaseReport(businessId, query) {
+  const purchaseDate = parseDateRange(query);
+  const match = {
+    businessId: new mongoose.Types.ObjectId(String(businessId)),
+    status: 'received',
+    ...(Object.keys(purchaseDate).length && { purchaseDate }),
+  };
+  return Purchase.aggregate([
+    { $match: match },
+    { $group: {
+      _id: { currency: '$currency', paymentStatus: '$paymentStatus' },
+      purchases: { $sum: 1 },
+      totalAmount: { $sum: '$totalAmount' },
+    } },
+    { $sort: { '_id.currency': 1, '_id.paymentStatus': 1 } },
+    { $project: { _id: 0, currency: '$_id.currency', paymentStatus: '$_id.paymentStatus', purchases: 1, totalAmount: 1 } },
   ]);
 }

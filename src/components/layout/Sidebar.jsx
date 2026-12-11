@@ -1,6 +1,6 @@
 import { Boxes, ChevronRight, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
-import { appRoutes } from '../../app/navigation.js';
+import { appRoutes, canOpenRoute } from '../../app/navigation.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 
 const groupLabels = {
@@ -28,7 +28,7 @@ export default function Sidebar({ open, collapsed, onClose, onToggleCollapse }) 
         aria-label="Main navigation"
       >
         <div className={`flex h-[76px] items-center border-b border-slate-100 px-5 ${collapsed ? 'md:justify-center md:px-3' : 'justify-between'}`}>
-          <NavLink to="/dashboard" className="flex min-w-0 items-center gap-3" onClick={onClose} aria-label="Stockroom dashboard">
+          <NavLink to="/" className="flex min-w-0 items-center gap-3" onClick={onClose} aria-label="Stockroom home">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#102a43] text-white shadow-sm shadow-blue-950/15">
               <Boxes size={21} strokeWidth={1.8} aria-hidden="true" />
             </span>
@@ -53,7 +53,7 @@ export default function Sidebar({ open, collapsed, onClose, onToggleCollapse }) 
 
         <nav className={`flex-1 overflow-y-auto py-5 ${collapsed ? 'md:px-2' : 'px-3'}`}>
           {groupOrder.map((group) => {
-            const links = appRoutes.filter((route) => route.group === group);
+            const links = appRoutes.filter((route) => route.group === group && canOpenRoute(route, user.role));
             return (
               <div className="mb-6" key={group}>
                 <p className={`mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 ${collapsed ? 'md:hidden' : ''}`}>{groupLabels[group]}</p>

@@ -28,7 +28,7 @@ function StatusBadge({ product }) {
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold ${status.className}`}>{status.label}</span>;
 }
 
-function ProductDetails({ product, categoryName }) {
+function ProductDetails({ product, categoryName, supplierName }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
@@ -39,13 +39,16 @@ function ProductDetails({ product, categoryName }) {
           <div className="mt-2"><StatusBadge product={product} /></div>
         </div>
       </div>
+      {product.description && <p className="whitespace-pre-wrap text-sm text-slate-600">{product.description}</p>}
       <dl className="grid grid-cols-2 gap-4">
         {[
           ['Category', categoryName],
-          ['Available stock', `${product.stockOnHand} units`],
+          ['Supplier', supplierName],
+          ['Stock unit', product.unit],
+          ['Available stock', product.stockOnHand],
           ['Purchase price', formatAmount(product.unitCost, product.currency)],
           ['Selling price', formatAmount(product.unitPrice, product.currency)],
-          ['Low-stock threshold', `${product.reorderLevel} units`],
+          ['Low-stock threshold', product.reorderLevel],
           ['Stock value at cost', formatAmount(Number(product.unitCost) * Number(product.stockOnHand), product.currency)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-slate-100 p-3">
@@ -68,8 +71,14 @@ export default function ProductsPage() {
     Promise.all([
       listAll('/products', { signal: controller.signal, params: { sortBy: 'createdAt' } }),
       listAll('/categories', { signal: controller.signal, params: { sortBy: 'name', sortOrder: 'asc' } }),
-    ]).then(([products, categories]) => {
-      if (!controller.signal.aborted) setCatalog({ products: products.map(toProduct), categories });
+      listAll('/suppliers', { signal: controller.signal, params: { sortBy: 'name', sortOrder: 'asc' } }),
+    ]).then(async ([products, categories, suppliers]) => {
+      let currency = products[0]?.currency;
+      if (!currency) {
+        const { data } = await apiClient.get('/products', { signal: controller.signal, params: { status: 'inactive', limit: 1 } });
+        currency = data.data[0]?.currency;
+      }
+      if (!controller.signal.aborted) setCatalog({ products: products.map(toProduct), categories, suppliers, currency });
     }).catch((requestError) => {
       if (!controller.signal.aborted) setError(apiErrorMessage(requestError, 'Could not load the product catalog.'));
     });
@@ -78,10 +87,10 @@ export default function ProductsPage() {
 
   if (error) return <div className="rounded-xl bg-white p-5"><p role="alert" className="text-sm text-slate-700">{error}</p><button type="button" onClick={() => { setError(''); setAttempt((current) => current + 1); }} className="mt-3 text-sm font-semibold text-blue-700">Try again</button></div>;
   if (!catalog) return <p role="status" className="text-sm text-slate-500">Loading products…</p>;
-  return <ProductCatalog initialProducts={catalog.products} categories={catalog.categories} />;
+  return <ProductCatalog initialProducts={catalog.products} categories={catalog.categories} suppliers={catalog.suppliers} initialCurrency={catalog.currency} />;
 }
 
-function ProductCatalog({ initialProducts, categories }) {
+function ProductCatalog({ initialProducts, categories, suppliers, initialCurrency }) {
   const { user } = useAuth();
   const canEdit = user.role === 'owner' || user.role === 'manager';
   const [products, setProducts] = useState(initialProducts);
@@ -92,7 +101,7 @@ function ProductCatalog({ initialProducts, categories }) {
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const catalogCurrency = products[0]?.currency;
+  const [catalogCurrency, setCatalogCurrency] = useState(initialCurrency);
 
   const categoryNames = useMemo(() => new Map(categories.map((category) => [category.id, category.name])), [categories]);
   const filteredProducts = useMemo(() => {
@@ -122,10 +131,12 @@ function ProductCatalog({ initialProducts, categories }) {
     if (busy) return;
     const existing = dialog.product;
     const fields = {
-      name: values.name, sku: values.sku, category: values.categoryId || null,
+      name: values.name, sku: values.sku, unit: values.unit, description: values.description,
       purchasePrice: values.unitCost, sellingPrice: values.unitPrice,
       minimumStock: values.reorderLevel, image: values.image,
     };
+    if (!existing || values.categoryId !== (existing.categoryId ?? '')) fields.category = values.categoryId || null;
+    if (!existing || values.supplierId !== (existing.supplierId ?? '')) fields.supplier = values.supplierId || null;
     if (existing && values.stockOnHand !== existing.stockOnHand) {
       fields.stockAdjustment = { quantity: values.stockOnHand, expectedQuantity: existing.stockOnHand };
     }
@@ -137,6 +148,7 @@ function ProductCatalog({ initialProducts, categories }) {
         ? await apiClient.put(`/products/${existing.id}`, fields)
         : await apiClient.post('/products', { ...fields, currency: values.currency, quantity: values.stockOnHand });
       const saved = toProduct(data.data);
+      setCatalogCurrency(saved.currency);
       setProducts((current) => existing ? current.map((item) => item.id === saved.id ? saved : item) : [saved, ...current]);
       setDialog(null);
       setNotice(existing ? 'Product updated.' : 'Product added.');
@@ -316,11 +328,12 @@ function ProductCatalog({ initialProducts, categories }) {
       </div>
 
       <Modal open={dialog?.type === 'form'} title={dialog?.product ? 'Edit product' : 'Add product'} onClose={closeDialog} width="max-w-2xl">
-        <ProductForm key={dialog?.product?.id ?? 'new-product'} product={dialog?.product} categories={categories} catalogCurrency={catalogCurrency} error={formError} busy={busy} onCancel={closeDialog} onSubmit={saveProduct} />
+        <ProductForm key={dialog?.product?.id ?? 'new-product'} product={dialog?.product} categories={categories} suppliers={suppliers} catalogCurrency={catalogCurrency} error={formError} busy={busy} onCancel={closeDialog} onSubmit={saveProduct} />
       </Modal>
 
       <Modal open={dialog?.type === 'view'} title="Product details" onClose={() => setDialog(null)} width="max-w-lg">
-        {dialog?.product && <ProductDetails product={dialog.product} categoryName={categoryNames.get(dialog.product.categoryId) ?? 'Uncategorized'} />}
+        {dialog?.product && <ProductDetails product={dialog.product} categoryName={categoryNames.get(dialog.product.categoryId) ?? 'Uncategorized'}
+          supplierName={suppliers.find(({ id }) => id === dialog.product.supplierId)?.name ?? (dialog.product.supplierId ? 'Inactive supplier' : '—')} />}
       </Modal>
 
       <ConfirmDialog

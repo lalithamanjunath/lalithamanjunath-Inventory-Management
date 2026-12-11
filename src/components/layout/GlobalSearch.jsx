@@ -1,17 +1,19 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { appRoutes } from '../../app/navigation.js';
+import { appRoutes, canOpenRoute } from '../../app/navigation.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 export default function GlobalSearch() {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+  const { user } = useAuth();
   const matches = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     if (!normalized) return [];
-    return appRoutes.filter((route) => `${route.title} ${route.description}`.toLowerCase().includes(normalized)).slice(0, 5);
-  }, [query]);
+    return appRoutes.filter((route) => canOpenRoute(route, user.role) && `${route.title} ${route.description}`.toLowerCase().includes(normalized)).slice(0, 5);
+  }, [query, user.role]);
 
   function selectRoute(path) {
     navigate(path);

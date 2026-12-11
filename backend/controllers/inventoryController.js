@@ -7,13 +7,13 @@ export async function getInventory(request, response) {
 }
 
 export async function postStockIn(request, response) {
-  const result = await adjustStock(request.auth.businessId, request.auth.userId, request.validatedBody, 'in');
-  sendData(response, result, 201);
+  const { replayed, ...result } = await adjustStock(request.auth.businessId, request.auth.userId, request.validatedBody, 'in', request.idempotencyKey);
+  sendData(response, result, replayed ? 200 : 201);
 }
 
 export async function postStockOut(request, response) {
-  const result = await adjustStock(request.auth.businessId, request.auth.userId, request.validatedBody, 'out');
-  sendData(response, result, 201);
+  const { replayed, ...result } = await adjustStock(request.auth.businessId, request.auth.userId, request.validatedBody, 'out', request.idempotencyKey);
+  sendData(response, result, replayed ? 200 : 201);
 }
 
 export async function getStockMovements(request, response) {

@@ -10,7 +10,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const controller = new AbortController();
     const interceptor = apiClient.interceptors.response.use(undefined, (error) => {
-      if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) {
+      if (error.response?.status === 401 && !['/auth/login', '/auth/register'].includes(error.config?.url)) {
         setSession({ status: 'guest' });
       }
       return Promise.reject(error);
@@ -47,7 +47,13 @@ export function AuthProvider({ children }) {
     setSession({ status: 'guest' });
   }
 
-  return <AuthContext.Provider value={{ ...session, retry, authenticate, signOut }}>{children}</AuthContext.Provider>;
+  async function updateProfile(fields) {
+    const { data } = await apiClient.patch('/auth/me', fields);
+    setSession((current) => current.user?.id === data.data.user.id ? { ...current, user: data.data.user } : current);
+    return data.data.user;
+  }
+
+  return <AuthContext.Provider value={{ ...session, retry, authenticate, signOut, updateProfile }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

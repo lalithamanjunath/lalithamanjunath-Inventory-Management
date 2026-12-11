@@ -15,9 +15,9 @@ const supplierSchema = new Schema(
       maxlength: 254,
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Enter a valid email address.'],
     },
-    phone: { type: String, trim: true, maxlength: 40 },
+    phone: { type: String, trim: true, maxlength: 50 },
     address: {
-      street: { type: String, trim: true, maxlength: 200 },
+      street: { type: String, trim: true, maxlength: 500 },
       city: { type: String, trim: true, maxlength: 100 },
       state: { type: String, trim: true, maxlength: 100 },
       postalCode: { type: String, trim: true, maxlength: 30 },

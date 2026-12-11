@@ -9,7 +9,7 @@ function escapeRegExp(value) {
 function normalizeSupplier(input) {
   const value = { ...input };
   if (typeof value.address === 'string') value.address = value.address ? { street: value.address } : undefined;
-  if (value.email === '') delete value.email;
+  if (value.email === '') value.email = undefined;
   return value;
 }
 
@@ -35,7 +35,9 @@ export async function createSupplier(businessId, input) {
 export async function updateSupplier(businessId, id, input) {
   const supplier = await Supplier.findOne({ _id: id, businessId, status: 'active' });
   if (!supplier) throw notFound('Supplier not found.');
-  Object.assign(supplier, normalizeSupplier(input));
+  const { address, ...fields } = normalizeSupplier(input);
+  Object.assign(supplier, fields);
+  if (Object.hasOwn(input, 'address')) supplier.set('address.street', address?.street);
   await supplier.save();
   return supplier;
 }

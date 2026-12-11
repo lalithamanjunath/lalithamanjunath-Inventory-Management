@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { login, logout, me, register } from '../controllers/authController.js';
+import { login, logout, me, register, updateMe } from '../controllers/authController.js';
 import { requireAuth, requireDatabase, validateRequest } from '../middleware/security.js';
-import { loginSchema, registerSchema } from '../validators/schemas.js';
+import { loginSchema, profileUpdateSchema, registerSchema } from '../validators/schemas.js';
 
 const authRoutes = Router();
 const credentialsLimiter = rateLimit({
@@ -17,5 +17,6 @@ authRoutes.post('/register', credentialsLimiter, requireDatabase, validateReques
 authRoutes.post('/login', credentialsLimiter, requireDatabase, validateRequest({ body: loginSchema }), login);
 authRoutes.post('/logout', logout);
 authRoutes.get('/me', requireDatabase, requireAuth, me);
+authRoutes.patch('/me', requireDatabase, requireAuth, validateRequest({ body: profileUpdateSchema }), updateMe);
 
 export default authRoutes;

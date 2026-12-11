@@ -36,6 +36,8 @@ const stockMovementSchema = new Schema(
     reference: { type: stockReferenceSchema, default: undefined },
     reason: { type: String, trim: true, maxlength: 1000 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    idempotencyKey: { type: String, maxlength: 200, select: false },
+    requestHash: { type: String, maxlength: 64, select: false },
   },
   { timestamps: true },
 );
@@ -58,6 +60,10 @@ stockMovementSchema.pre('validate', function validateStockTransition() {
 
 stockMovementSchema.index({ businessId: 1, product: 1, createdAt: -1 });
 stockMovementSchema.index({ businessId: 1, movementType: 1, createdAt: -1 });
+stockMovementSchema.index(
+  { businessId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } },
+);
 addTenantValidation(stockMovementSchema, (movement) => {
   const references = [
     { model: 'Product', id: movement.product, path: 'product' },

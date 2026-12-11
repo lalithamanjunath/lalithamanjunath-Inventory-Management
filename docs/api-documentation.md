@@ -1,16 +1,16 @@
 # REST API plan
 
 **Status:** Phase 1 API baseline carried into Phase 2.
-**Implementation status:** Business route implementations live in `backend/routes/`. The business endpoint tables below describe the planned contract. The Axios client is configured for `/api`, and feature pages still use demo data.
+**Implementation status:** The workspace uses the Express API under `/api`. The tables retain some proposed endpoints. The route files in [backend/routes](../backend/routes) define the current contract.
 
 ## API conventions
 
 - Base path: `/api`.
-- Transport: HTTPS and JSON. Prices and fractional quantities use decimal strings at the API boundary.
+- Transport: HTTPS and JSON. Responses return money as decimal strings and stock quantities as whole numbers.
 - Authentication: JWT session using the method approved in [architecture.md](architecture.md). Protected routes require server-side role checks.
 - List responses are paginated. Accept `page` and `limit`, enforce a server maximum, and allow only documented sort fields.
 - Use ISO 8601 timestamps in UTC. The workspace timezone controls daily and monthly report boundaries.
-- State-changing operations that affect stock accept an `Idempotency-Key` header. Retries with the same key must not repeat the stock effect.
+- Sale posting and manual stock adjustments accept an `Idempotency-Key` header. Purchase receipt uses the workspace's unique purchase number to prevent duplicate posting.
 
 ## Health checks
 
@@ -35,6 +35,7 @@ Errors use `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "details"
 | `POST /auth/login` | Verify credentials and start a session. | Public. |
 | `POST /auth/logout` | End the current session. | Authenticated. |
 | `GET /auth/me` | Return the current user's safe profile and role. | Authenticated. |
+| `PATCH /auth/me` | Update `name` and, for owners, `businessName`. | Authenticated. |
 
 Registration accepts `displayName`, `email`, and `password`. The server normalizes email, validates password policy, hashes the password with bcrypt, and never returns the hash.
 
@@ -74,7 +75,7 @@ An adjustment request does not set an absolute stock balance. The server compute
 | Method and path | Purpose | Access |
 | --- | --- | --- |
 | `GET /purchases` | Search purchase history by supplier, status, and date range. | Authenticated. |
-| `POST /purchases` | Create a purchase draft with supplier and item snapshots. | Owner or manager. |
+| `POST /purchases` | Record a received purchase with supplier and item snapshots, update stock, and append stock movements. | Owner or manager. |
 | `GET /purchases/:id` | Read a purchase and its item snapshots. | Authenticated. |
 | `POST /purchases/:id/receive` | Receive the proposed complete purchase once; atomically update stock and append movements. | Owner or manager. |
 | `POST /purchases/:id/cancel` | Cancel an eligible unreceived purchase. | Owner or manager. |
@@ -101,7 +102,7 @@ The client may preview totals, but the server recalculates all prices and totals
 | `GET /reports/best-sellers` | Rank products by quantity sold for a date range. | Owner or manager. |
 | `GET /reports/inventory-valuation` | Value active stock at current purchase cost and return stock summaries. | Owner or manager. |
 | `GET /reports/stock-movements` | Filter stock history by product, movement type, and date range. | Owner or manager. |
-| `GET /reports/purchases` | Summarize purchases by supplier and date range. | Owner or manager. |
+| `GET /reports/purchases` | Summarize received purchases by payment status and currency within the selected date range. | Owner or manager. |
 
 Low-stock notifications can be calculated from active products where `stockOnHand <= reorderLevel`. A persisted notification/read-state resource is outside the initial contract unless approved.
 

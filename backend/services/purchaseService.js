@@ -1,5 +1,5 @@
 import { Purchase, Product, StockMovement, Supplier } from '../models/index.js';
-import { badRequest, notFound } from '../utils/HttpError.js';
+import { badRequest, conflict, notFound } from '../utils/HttpError.js';
 import { decimal128FromInput, decimal128FromUnits, multiplyMoneyByQuantity, toMoneyUnits } from '../utils/money.js';
 import { paginated, parseDateRange } from '../utils/pagination.js';
 import { inTransaction } from '../utils/transactions.js';
@@ -74,11 +74,11 @@ export async function createPurchase(businessId, userId, input) {
       const product = productMap.get(String(item.product));
       const previousStock = product.quantity;
       const updated = await Product.findOneAndUpdate(
-        { _id: product._id, businessId, status: 'active' },
+        { _id: product._id, businessId, status: 'active', quantity: { $lte: 2_000_000_000 - item.quantity } },
         { $inc: { quantity: item.quantity }, $set: { purchasePrice: decimal128FromInput(item._price) } },
-        { new: true, runValidators: true, session },
+        { returnDocument: 'after', runValidators: true, session },
       );
-      if (!updated) throw badRequest('A product became unavailable while receiving the purchase.');
+      if (!updated) throw conflict(`Receiving this purchase would exceed the maximum stock quantity for ${product.name}.`, 'STOCK_LIMIT');
       product.quantity = updated.quantity;
 
       await StockMovement.create([{

@@ -1,5 +1,5 @@
 import { getEnv } from '../config/env.js';
-import { loginUser, registerOwner } from '../services/authService.js';
+import { loginUser, registerOwner, updateUserProfile } from '../services/authService.js';
 import { safeUser } from '../middleware/security.js';
 
 function cookieOptions(config, maxAge) {
@@ -41,4 +41,9 @@ export function logout(request, response) {
 
 export function me(request, response) {
   response.status(200).json({ data: { user: safeUser(request.currentUser) } });
+}
+
+export async function updateMe(request, response) {
+  const user = await updateUserProfile(request.auth, request.validatedBody);
+  response.status(200).json({ data: { user: safeUser(user) } });
 }

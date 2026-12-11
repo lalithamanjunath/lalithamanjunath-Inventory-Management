@@ -35,12 +35,16 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 }).strict();
 
+export const profileUpdateSchema = registerSchema.pick({ name: true, businessName: true })
+  .partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
+
 export const productCreateSchema = z.object({
   name: shortText(120),
   sku: z.string().trim().min(1).max(64).transform((value) => value.toUpperCase()),
   description: optionalText(2000),
   category: objectIdSchema.optional().nullable(),
   supplier: objectIdSchema.optional().nullable(),
+  unit: shortText(40).optional(),
   purchasePrice: priceInput,
   sellingPrice: priceInput,
   currency: currencySchema,
@@ -62,7 +66,9 @@ export const productListSchema = listQuery.extend({
 });
 
 export const categoryCreateSchema = z.object({ name: shortText(100), description: optionalText(1000) }).strict();
-export const categoryUpdateSchema = categoryCreateSchema.partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
+export const categoryUpdateSchema = categoryCreateSchema.extend({
+  description: z.string().trim().max(1000),
+}).partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
 export const categoryListSchema = listQuery.extend({ status: z.enum(['active', 'inactive']).optional() });
 
 export const supplierCreateSchema = z.object({
@@ -72,7 +78,12 @@ export const supplierCreateSchema = z.object({
   phone: optionalText(50),
   address: optionalText(500),
 }).strict();
-export const supplierUpdateSchema = supplierCreateSchema.partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
+export const supplierUpdateSchema = supplierCreateSchema.extend({
+  contactPerson: z.string().trim().max(120),
+  email: z.union([emailSchema, z.literal('')]),
+  phone: z.string().trim().max(50),
+  address: z.string().trim().max(500),
+}).partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
 export const supplierListSchema = listQuery.extend({ status: z.enum(['active', 'inactive']).optional() });
 
 export const inventoryListSchema = paginationSchema.extend({

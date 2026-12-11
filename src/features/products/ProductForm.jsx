@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import FormInput from '../../components/ui/FormInput.jsx';
 
-const selectClass = 'h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100';
-
-export default function ProductForm({ product, categories, catalogCurrency, error, busy, onCancel, onSubmit }) {
+export default function ProductForm({ product, categories, suppliers, catalogCurrency, error, busy, onCancel, onSubmit }) {
   const [form, setForm] = useState(() => ({
     name: product?.name ?? '',
     sku: product?.sku ?? '',
-    categoryId: product?.categoryId ?? categories[0]?.id ?? '',
+    categoryId: product ? (product.categoryId ?? '') : (categories[0]?.id ?? ''),
+    supplierId: product?.supplierId ?? '',
+    unit: product?.unit ?? 'unit',
+    description: product?.description ?? '',
     unitCost: product?.unitCost ?? '',
     unitPrice: product?.unitPrice ?? '',
     stockOnHand: product?.stockOnHand ?? 0,
@@ -26,6 +27,8 @@ export default function ProductForm({ product, categories, catalogCurrency, erro
       ...form,
       name: form.name.trim(),
       sku: form.sku.trim(),
+      unit: form.unit.trim(),
+      description: form.description.trim(),
       unitCost: form.unitCost.trim(),
       unitPrice: form.unitPrice.trim(),
       stockOnHand: Number(form.stockOnHand),
@@ -38,26 +41,33 @@ export default function ProductForm({ product, categories, catalogCurrency, erro
     <form onSubmit={handleSubmit}>
       <fieldset disabled={busy} className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormInput label="Product name" required maxLength={80} value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Ceramic storage jar" />
-        <FormInput label="SKU" required maxLength={32} value={form.sku} onChange={(event) => update('sku', event.target.value)} placeholder="e.g. HK-2042" />
+        <FormInput label="Product name" required maxLength={120} value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="e.g. Ceramic storage jar" />
+        <FormInput label="SKU" required maxLength={64} value={form.sku} onChange={(event) => update('sku', event.target.value)} placeholder="e.g. HK-2042" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <label htmlFor="product-category" className="text-xs font-semibold text-slate-700">Category</label>
-          <select id="product-category" className={selectClass} value={form.categoryId} onChange={(event) => update('categoryId', event.target.value)}>
-            <option value="">Uncategorized</option>
-            {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-          </select>
-        </div>
-        <FormInput label="Product image URL" type="text" inputMode="url" value={form.image} onChange={(event) => update('image', event.target.value)} placeholder="Optional image URL or local path" hint="You may use an absolute URL or a local path such as /products/mug-set.jpg." />
+        <FormInput as="select" label="Category" value={form.categoryId} onChange={(event) => update('categoryId', event.target.value)}>
+          <option value="">Uncategorized</option>
+          {form.categoryId && !categories.some(({ id }) => id === form.categoryId) && <option value={form.categoryId}>Inactive category</option>}
+          {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+        </FormInput>
+        <FormInput as="select" label="Supplier" value={form.supplierId} onChange={(event) => update('supplierId', event.target.value)}>
+          <option value="">No supplier assigned</option>
+          {form.supplierId && !suppliers.some(({ id }) => id === form.supplierId) && <option value={form.supplierId}>Inactive supplier</option>}
+          {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+        </FormInput>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormInput label="Stock unit" required maxLength={40} value={form.unit} onChange={(event) => update('unit', event.target.value)} />
+        <FormInput label="Product image URL" type="text" inputMode="url" maxLength={2048} value={form.image} onChange={(event) => update('image', event.target.value)} placeholder="Optional URL or local path" />
+      </div>
+      <FormInput as="textarea" label="Description" rows={2} className="h-auto py-2" maxLength={2000} value={form.description} onChange={(event) => update('description', event.target.value)} />
       <div className="grid gap-4 sm:grid-cols-2">
         <FormInput label="Purchase price" type="number" required min="0" step="0.0001" value={form.unitCost} onChange={(event) => update('unitCost', event.target.value)} />
         <FormInput label="Selling price" type="number" required min="0" step="0.0001" value={form.unitPrice} onChange={(event) => update('unitPrice', event.target.value)} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormInput label="Available stock" type="number" required min="0" step="1" value={form.stockOnHand} onChange={(event) => update('stockOnHand', event.target.value)} />
-        <FormInput label="Low-stock threshold" type="number" required min="0" step="1" value={form.reorderLevel} onChange={(event) => update('reorderLevel', event.target.value)} />
+        <FormInput label="Available stock" type="number" required min="0" max={Math.max(2_000_000_000, product?.stockOnHand ?? 0)} step="1" value={form.stockOnHand} onChange={(event) => update('stockOnHand', event.target.value)} />
+        <FormInput label="Low-stock threshold" type="number" required min="0" max="2000000000" step="1" value={form.reorderLevel} onChange={(event) => update('reorderLevel', event.target.value)} />
       </div>
       <FormInput label="Currency code" required pattern="[A-Za-z]{3}" maxLength={3} value={form.currency} readOnly={Boolean(product || catalogCurrency)} onChange={(event) => update('currency', event.target.value.toUpperCase())} placeholder="e.g. INR" />
       {error && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}

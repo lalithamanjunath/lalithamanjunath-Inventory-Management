@@ -1,9 +1,10 @@
-import { Bell, ChevronDown, LogOut, Menu, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { appRoutes } from '../../app/navigation.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import GlobalSearch from './GlobalSearch.jsx';
+import Notifications from './Notifications.jsx';
 
 function currentTitle(pathname) {
   return appRoutes.find((route) => route.path === pathname)?.title ?? 'Workspace';
@@ -43,28 +44,10 @@ export default function Topbar({ onMenuClick }) {
 
       <div className="flex items-center gap-2 sm:gap-3">
         <GlobalSearch />
-        <div className="relative">
-          <button
-            type="button"
-            className={`relative grid size-10 place-items-center rounded-xl border transition-colors ${notificationsOpen ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-transparent text-slate-500 hover:bg-slate-100'}`}
-            onClick={() => { setNotificationsOpen((value) => !value); setProfileOpen(false); }}
-            aria-label="Notifications"
-            aria-expanded={notificationsOpen}
-          >
-            <Bell size={18} aria-hidden="true" />
-            <span className="absolute right-[9px] top-[8px] size-1.5 rounded-full bg-blue-600" aria-hidden="true" />
-          </button>
-          {notificationsOpen && (
-            <div className="absolute right-0 top-12 z-30 w-[min(320px,calc(100vw-32px))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/10">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
-                <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">Preview</span>
-              </div>
-              <p className="mt-3 text-xs leading-5 text-slate-500">Low-stock alerts and activity notifications will appear here when that module is implemented.</p>
-              <Link to="/inventory" onClick={() => setNotificationsOpen(false)} className="mt-3 inline-flex text-xs font-semibold text-blue-700 hover:text-blue-800">Go to inventory</Link>
-            </div>
-          )}
-        </div>
+        <Notifications open={notificationsOpen}
+          onToggle={() => { setNotificationsOpen((value) => !value); setProfileOpen(false); }}
+          onClose={() => setNotificationsOpen(false)}
+        />
 
         <div className="relative">
           <button

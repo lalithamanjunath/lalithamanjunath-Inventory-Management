@@ -1,13 +1,29 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout.jsx';
-import RoutePlaceholder from '../components/ui/RoutePlaceholder.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthPage from '../features/auth/AuthPage.jsx';
-import { appRoutes } from './navigation.js';
+import { appRoutes, canOpenRoute } from './navigation.js';
 
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage.jsx'));
 const ProductsPage = lazy(() => import('../features/products/ProductsPage.jsx'));
+const DirectoryPage = lazy(() => import('../features/directory/DirectoryPage.jsx'));
+const InventoryPage = lazy(() => import('../features/inventory/InventoryPage.jsx'));
+const OrdersPage = lazy(() => import('../features/orders/OrdersPage.jsx'));
+const ReportsPage = lazy(() => import('../features/reports/ReportsPage.jsx'));
+const SettingsPage = lazy(() => import('../features/settings/SettingsPage.jsx'));
+
+const routePages = {
+  '/dashboard': <DashboardPage />,
+  '/products': <ProductsPage />,
+  '/categories': <DirectoryPage key="category" kind="category" />,
+  '/inventory': <InventoryPage />,
+  '/suppliers': <DirectoryPage key="supplier" kind="supplier" />,
+  '/purchases': <OrdersPage key="purchases" purchasing />,
+  '/sales': <OrdersPage key="sales" />,
+  '/reports': <ReportsPage />,
+  '/settings': <SettingsPage />,
+};
 
 function NotFoundPage() {
   return (
@@ -21,12 +37,6 @@ function NotFoundPage() {
 
 function PageLoading() {
   return <div className="grid min-h-64 place-items-center rounded-2xl border border-slate-200 bg-white text-xs font-medium text-slate-500" role="status">Loading page…</div>;
-}
-
-function routeContent(route) {
-  if (route.path === '/dashboard') return <Suspense fallback={<PageLoading />}><DashboardPage /></Suspense>;
-  if (route.path === '/products') return <Suspense fallback={<PageLoading />}><ProductsPage /></Suspense>;
-  return <RoutePlaceholder title={route.title} description={route.description} />;
 }
 
 function WorkspaceRoutes() {
@@ -49,7 +59,9 @@ function WorkspaceRoutes() {
         <Route element={user ? <AppLayout /> : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />}>
           <Route index element={<Navigate to={defaultRoute} replace />} />
           {appRoutes.map((route) => (
-            <Route key={route.path} path={route.path.slice(1)} element={route.path === '/dashboard' && user?.role === 'staff' ? <Navigate to="/products" replace /> : routeContent(route)} />
+            <Route key={route.path} path={route.path.slice(1)} element={canOpenRoute(route, user?.role)
+              ? <Suspense fallback={<PageLoading />}>{routePages[route.path]}</Suspense>
+              : <Navigate to={defaultRoute} replace />} />
           ))}
           <Route path="*" element={<NotFoundPage />} />
         </Route>

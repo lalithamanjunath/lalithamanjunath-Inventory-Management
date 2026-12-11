@@ -1,4 +1,4 @@
-import { getDashboardReport, getInventoryReport, getSalesReport, getTopProductsReport } from '../services/reportService.js';
+import { getDashboardReport, getInventoryReport, getPurchaseReport, getSalesReport, getTopProductsReport } from '../services/reportService.js';
 import { sendData, sendList } from '../utils/response.js';
 
 export async function getDashboard(request, response) {
@@ -15,4 +15,8 @@ export async function getInventoryReportController(request, response) {
 
 export async function getTopProducts(request, response) {
   sendList(response, await getTopProductsReport(request.auth.businessId, request.validatedQuery));
+}
+
+export async function getPurchaseReportController(request, response) {
+  sendData(response, await getPurchaseReport(request.auth.businessId, request.validatedQuery));
 }
