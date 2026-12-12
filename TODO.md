@@ -40,7 +40,9 @@
 - Record a received purchase with a supplier and line items. Receipt updates stock and purchase costs in the same transaction.
 
 ## Sales management — complete
-- View sales, post an itemized sale with live estimated totals, and print a receipt using the recorded amounts. The API prevents overselling.
+- View and filter sales, post itemized sales with live totals, and inspect transaction details.
+- Create-sale requests use idempotency keys and server-enforced stock checks; successful sales update available quantities.
+- Print receipts from recorded amounts. Tax input is capped at 100%.
 
 ## Notifications and reports — complete
 - Use the top bar to review current low-stock alerts and recent stock, purchase, and sales activity.
