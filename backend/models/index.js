@@ -5,3 +5,4 @@ export { Supplier } from './Supplier.js';
 export { Purchase } from './Purchase.js';
 export { Sale } from './Sale.js';
 export { StockMovement } from './StockMovement.js';
+export { Invitation } from './Invitation.js';

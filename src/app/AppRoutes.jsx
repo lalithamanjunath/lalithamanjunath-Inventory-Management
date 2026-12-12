@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import AppLayout from '../components/layout/AppLayout.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import AuthPage from '../features/auth/AuthPage.jsx';
+import InvitationAcceptPage from '../features/auth/InvitationAcceptPage.jsx';
 import { appRoutes, canOpenRoute } from './navigation.js';
 
 const DashboardPage = lazy(() => import('../features/dashboard/DashboardPage.jsx'));
@@ -54,6 +55,7 @@ function WorkspaceRoutes() {
   const returnTo = location.state?.returnTo ?? defaultRoute;
   return (
       <Routes>
+        <Route path="/invite/:token" element={<InvitationAcceptPage />} />
         <Route path="/login" element={user ? <Navigate to={returnTo} replace /> : <AuthPage key="login" mode="login" />} />
         <Route path="/register" element={user ? <Navigate to={returnTo} replace /> : <AuthPage key="register" mode="register" />} />
         <Route element={user ? <AppLayout /> : <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />}>
