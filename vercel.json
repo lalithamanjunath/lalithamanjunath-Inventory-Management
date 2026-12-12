@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "MONGOMS_DISABLE_POSTINSTALL=1 npx --yes pnpm@11.25.0 install --frozen-lockfile",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "routes": [
+    { "src": "/api(?:/.*)?", "dest": "/api/handler" },
+    { "handle": "filesystem" },
+    { "src": "/(?!api(?:/|$)).*", "dest": "/index.html" }
+  ]
+}

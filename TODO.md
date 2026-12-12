@@ -26,26 +26,27 @@
 - Keep demo data separate from presentation. Product changes remain in session-only local state; do not imply persistence or backend validation.
 - Evidence: `pnpm build` passed with route-level code splitting; all 7 backend tests passed; `/`, `/dashboard`, `/products`, `/manus-routes.json`, and all four local product image assets returned HTTP 200. `git diff --check` passed. The dev server remains healthy on port 3000.
 
-## Frontend authentication presentation — pending
-- Provide Login and Register pages using the shared layout and form components. Forms accept input and show clear client-side validation/feedback, but do not claim to authenticate users or create accounts until a real backend is approved and connected.
+## Authentication and settings — complete
+- Login, registration, and logout use the Express session API. Settings saves the user's display name and allows an owner to update the workspace name.
 
-## Category management — pending
-- Provide category management consistent with the shared page layout and reusable forms/tables; keep sample data isolated and local UI interactions functional.
+## Category management — complete
+- List, search, create, edit, and deactivate categories. The API protects categories assigned to active products.
 
-## Inventory management — pending
-- Show current stock, stock-in, stock-out, low-stock indicators, and stock history. Keep interactions local to the frontend demo and do not claim backend-enforced stock consistency or persistence.
+## Inventory management — complete
+- Show current and low stock, record stock-in and stock-out adjustments, and display movement history with before and after quantities, reason, reference, and actor.
 
-## Supplier and purchase management — pending
-- Provide a supplier table, add supplier form, and edit/delete actions.
-- Provide purchase records, an add-purchase form, and supplier selection. Use local demo interactions only until a real backend is approved.
+## Supplier and purchase management — complete
+- List, search, create, edit, and deactivate suppliers. Open purchase history from the supplier list.
+- Record a received purchase with a supplier and line items. Receipt updates stock and purchase costs in the same transaction.
 
-## Sales management — pending
-- Provide sales records and a create-sale interface with product selection, quantity input, and price calculation. Keep the UI local-only and do not imply server-side stock checks or transaction guarantees.
+## Sales management — complete
+- View and filter sales, post itemized sales with live totals, and inspect transaction details.
+- Create-sale requests use idempotency keys and server-enforced stock checks; successful sales update available quantities.
+- Print receipts from recorded amounts. Tax input is capped at 100%.
 
-## Notifications, reports, and settings — pending
-- Provide a notifications presentation consistent with the top-navigation notification control and low-stock indicators.
-- Provide sales charts, inventory reports, and best-selling products in Reports, with usable filters and responsive chart/table presentation.
-- Provide a Settings page in the shared layout; do not claim changes are saved to a server when no backend is connected.
+## Notifications and reports — complete
+- Use the top bar to review current low-stock alerts and recent stock, purchase, and sales activity.
+- Review daily or monthly sales, best-selling products, inventory valuation, and received purchases. Date filters apply to sales and purchases.
 
 ## Frontend build and handoff — complete for the approved slice
 - The production build passes. The Dashboard and Products routes and local thumbnails return HTTP 200. Build-time route splitting avoids the earlier large-chunk warning.
