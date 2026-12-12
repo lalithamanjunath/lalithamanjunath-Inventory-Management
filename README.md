@@ -57,6 +57,8 @@ node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
 
 `JWT_SECRET` must be at least 32 bytes. Production startup requires it.
 
+For machine-specific development settings, use `backend/.env.local`. Its values override `backend/.env` in development. Variables set in the shell take precedence over both files.
+
 To enable product image uploads, create a Vercel Blob store and set `BLOB_READ_WRITE_TOKEN` in `backend/.env` or the Vercel project environment variables. Uploads accept JPEG, PNG, and WebP files up to 5 MB. Image URLs remain supported as a fallback.
 
 ### MongoDB for local development

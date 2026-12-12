@@ -1,12 +1,27 @@
-import 'dotenv/config';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase, getDatabaseReadiness } from './config/database.js';
 import { getEnv } from './config/env.js';
 
 async function startServer() {
-  const env = getEnv();
+  const fileEnv = {};
+  dotenv.config({
+    path: process.env.DOTENV_CONFIG_PATH ?? fileURLToPath(new URL('.env', import.meta.url)),
+    processEnv: fileEnv,
+    quiet: true,
+  });
+  if ((process.env.NODE_ENV ?? fileEnv.NODE_ENV ?? 'development') === 'development' && !process.env.DOTENV_CONFIG_PATH) {
+    dotenv.config({
+      path: fileURLToPath(new URL('.env.local', import.meta.url)),
+      processEnv: fileEnv,
+      override: true,
+      quiet: true,
+    });
+  }
+  const env = getEnv({ ...fileEnv, ...process.env });
   const server = createServer(createApp({ env }));
   const shutdown = new AbortController();
 
@@ -23,7 +38,11 @@ async function startServer() {
     if (env.mongodbUri) {
       try {
         await connectDatabase(env.mongodbUri, { nodeEnv: env.nodeEnv });
-      } catch {
+      } catch (error) {
+        if (error.syscall === 'querySrv' || error.syscall === 'queryTxt') {
+          const detail = error.code === 'ETIMEOUT' ? 'timed out' : 'failed';
+          throw new Error(`MongoDB DNS lookup ${detail}. Check DNS resolution for the host in MONGODB_URI.`);
+        }
         throw new Error('Could not connect to MongoDB. Check MONGODB_URI and database availability.');
       }
 

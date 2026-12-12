@@ -11,4 +11,5 @@ coverage/
 .vercel/
 
 .pnpm-store/
+.local/mongodb/
 Small-Business-Inventory-Management/
