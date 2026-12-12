@@ -13,6 +13,7 @@ const InventoryPage = lazy(() => import('../features/inventory/InventoryPage.jsx
 const OrdersPage = lazy(() => import('../features/orders/OrdersPage.jsx'));
 const ReportsPage = lazy(() => import('../features/reports/ReportsPage.jsx'));
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage.jsx'));
+const SalesPage = lazy(() => import('../features/sales/SalesPage.jsx'));
 
 const routePages = {
   '/dashboard': <DashboardPage />,
@@ -21,7 +22,7 @@ const routePages = {
   '/inventory': <InventoryPage />,
   '/suppliers': <DirectoryPage key="supplier" kind="supplier" />,
   '/purchases': <OrdersPage key="purchases" purchasing />,
-  '/sales': <OrdersPage key="sales" />,
+  '/sales': <SalesPage />,
   '/reports': <ReportsPage />,
   '/settings': <SettingsPage />,
 };

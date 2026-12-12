@@ -136,7 +136,7 @@ export const saleCreateSchema = z.object({
   invoiceNumber: z.string().trim().min(1).max(64).optional(),
   items: z.array(saleItemSchema).min(1).max(100),
   discount: moneyInput.optional().default('0'),
-  taxRateBps: z.number().int().min(0).max(100000).default(0),
+  taxRateBps: z.number().int().min(0).max(10000).default(0),
   paymentMethod: z.enum(['cash', 'card', 'bank_transfer', 'mobile_money', 'credit', 'other']).default('other'),
   saleDate: dateString.optional(),
 }).strict();
