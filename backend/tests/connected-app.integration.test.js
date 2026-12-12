@@ -74,6 +74,37 @@ test('the connected workspace persists catalog, stock, purchases, sales, reports
     assert.equal(account.headers.get('cache-control'), 'no-store');
     assert.equal((await account.json()).data.user.businessName, registration.businessName);
 
+    const invitationEmail = 'invited.manager@example.invalid';
+    const invitationResponse = await request('/auth/invitations', {
+      method: 'POST', cookie,
+      body: { email: invitationEmail, role: 'manager' },
+    });
+    assert.equal(invitationResponse.status, 201, await invitationResponse.clone().text());
+    const invitationPayload = (await invitationResponse.json()).data;
+    assert.equal(invitationPayload.email, invitationEmail);
+    assert.equal(invitationPayload.role, 'manager');
+    const invitationToken = new URL(invitationPayload.inviteUrl).pathname.split('/').pop();
+    const invitePreview = await request(`/auth/invitations/accept/${invitationToken}`);
+    assert.equal(invitePreview.status, 200);
+    assert.equal((await invitePreview.json()).data.email, invitationEmail);
+    const duplicateInvitation = await request('/auth/invitations', {
+      method: 'POST', cookie,
+      body: { email: invitationEmail, role: 'staff' },
+    });
+    assert.equal(duplicateInvitation.status, 409);
+    const acceptInvitation = await request('/auth/invitations/accept', {
+      method: 'POST',
+      body: { token: invitationToken, name: 'Invited Manager', password },
+    });
+    assert.equal(acceptInvitation.status, 201, await acceptInvitation.clone().text());
+    const invitationList = await read('/auth/invitations', { cookie });
+    assert.equal(invitationList.find((item) => item.email === invitationEmail)?.status, 'accepted');
+    const invitedLogin = await request('/auth/login', {
+      method: 'POST',
+      body: { email: invitationEmail, password },
+    });
+    assert.equal(invitedLogin.status, 200);
+
     const category = await request('/categories', { method: 'POST', cookie, body: { name: 'Stationery' } });
     assert.equal(category.status, 201);
     const categoryId = (await category.json()).data.id;

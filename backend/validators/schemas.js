@@ -35,6 +35,21 @@ export const loginSchema = z.object({
   password: z.string().min(1).max(128),
 }).strict();
 
+export const invitationCreateSchema = z.object({
+  email: emailSchema,
+  role: z.enum(['manager', 'staff']),
+}).strict();
+
+export const invitationAcceptSchema = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'The invitation token is invalid.'),
+  name: shortText(100),
+  password: z.string().min(12).max(128),
+}).strict();
+
+export const invitationTokenParams = z.object({
+  token: z.string().regex(/^[a-f0-9]{64}$/, 'The invitation token is invalid.'),
+});
+
 export const profileUpdateSchema = registerSchema.pick({ name: true, businessName: true })
   .partial().strict().refine((value) => Object.keys(value).length > 0, 'Provide at least one field to update.');
 

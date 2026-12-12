@@ -126,4 +126,4 @@ pnpm.cmd test:backend
 
 Deploy the repository root. Set `MONGODB_URI` to a hosted MongoDB replica set, `JWT_SECRET` to a random server-side secret of at least 32 bytes, and `CLIENT_URL` to the production origin. Use a MongoDB URI that specifies the intended database. Both the frontend and its `/api` routes use the same Vercel origin. Check `/api/ready` after deploying.
 
-Registration creates a separate owner workspace. Inviting additional users and uploading product images are outside the current UI.
+Registration creates a separate owner workspace. Owners can invite manager or staff users from Settings; invite links expire after seven days and can be revoked.
