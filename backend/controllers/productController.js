@@ -1,4 +1,5 @@
 import { createProduct, deactivateProduct, getProduct, listProducts, updateProduct } from '../services/productService.js';
+import { uploadProductImage } from '../services/productImageService.js';
 import { sendData, sendList } from '../utils/response.js';
 
 export async function getProducts(request, response) {
@@ -23,4 +24,13 @@ export async function putProduct(request, response) {
 
 export async function deleteProduct(request, response) {
   sendData(response, await deactivateProduct(request.auth.businessId, request.validatedParams.id));
+}
+
+export async function postProductImage(request, response) {
+  const result = await uploadProductImage({
+    businessId: request.auth.businessId,
+    file: request.file,
+    token: request.app.locals.config.blobReadWriteToken,
+  });
+  sendData(response, result, 201);
 }

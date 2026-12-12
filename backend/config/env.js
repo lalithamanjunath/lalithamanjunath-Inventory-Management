@@ -48,5 +48,6 @@ export function getEnv(source = process.env) {
     jwtSecret,
     jwtExpiresIn,
     cookieName: source.COOKIE_NAME ?? 'invtrack_session',
+    blobReadWriteToken: source.BLOB_READ_WRITE_TOKEN ?? '',
   });
 }

@@ -13,6 +13,12 @@ function normalizeError(error) {
   if (error?.type === 'entity.too.large') {
     return { statusCode: 413, code: 'REQUEST_TOO_LARGE', message: 'Request body exceeds the 1 MB limit.', details: [] };
   }
+  if (error?.code === 'LIMIT_FILE_SIZE') {
+    return { statusCode: 400, code: 'IMAGE_TOO_LARGE', message: 'Product images must be 5 MB or smaller.', details: [] };
+  }
+  if (error?.code === 'LIMIT_UNEXPECTED_FILE') {
+    return { statusCode: 400, code: 'INVALID_IMAGE', message: 'Send the product image as the file field.', details: [] };
+  }
   if (error?.name === 'ZodError') {
     return {
       statusCode: 400,

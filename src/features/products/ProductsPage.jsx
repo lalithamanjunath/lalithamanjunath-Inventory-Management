@@ -130,6 +130,7 @@ function ProductCatalog({ initialProducts, categories, suppliers, initialCurrenc
   async function saveProduct(values) {
     if (busy) return;
     const existing = dialog.product;
+    let uploadedImage = values.image;
     const fields = {
       name: values.name, sku: values.sku, unit: values.unit, description: values.description,
       purchasePrice: values.unitCost, sellingPrice: values.unitPrice,
@@ -144,6 +145,13 @@ function ProductCatalog({ initialProducts, categories, suppliers, initialCurrenc
     setNotice('');
     setBusy(true);
     try {
+      if (values.imageFile) {
+        const formData = new FormData();
+        formData.append('file', values.imageFile);
+        const { data: upload } = await apiClient.post('/products/upload', formData);
+        uploadedImage = upload.data.image;
+      }
+      fields.image = uploadedImage;
       const { data } = existing
         ? await apiClient.put(`/products/${existing.id}`, fields)
         : await apiClient.post('/products', { ...fields, currency: values.currency, quantity: values.stockOnHand });

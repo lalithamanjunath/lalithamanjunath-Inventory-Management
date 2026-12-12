@@ -1,7 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import FormInput from '../../components/ui/FormInput.jsx';
 
 export default function ProductForm({ product, categories, suppliers, catalogCurrency, error, busy, onCancel, onSubmit }) {
+  const [imageFile, setImageFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
   const [form, setForm] = useState(() => ({
     name: product?.name ?? '',
     sku: product?.sku ?? '',
@@ -34,6 +45,7 @@ export default function ProductForm({ product, categories, suppliers, catalogCur
       stockOnHand: Number(form.stockOnHand),
       reorderLevel: Number(form.reorderLevel),
       image: form.image.trim(),
+      imageFile,
     });
   }
 
@@ -59,6 +71,30 @@ export default function ProductForm({ product, categories, suppliers, catalogCur
       <div className="grid gap-4 sm:grid-cols-2">
         <FormInput label="Stock unit" required maxLength={40} value={form.unit} onChange={(event) => update('unit', event.target.value)} />
         <FormInput label="Product image URL" type="text" inputMode="url" maxLength={2048} value={form.image} onChange={(event) => update('image', event.target.value)} placeholder="Optional URL or local path" />
+      </div>
+      <div className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="product-image-upload">Upload product image</label>
+          <input
+            id="product-image-upload"
+            name="imageFile"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={busy}
+            onChange={(event) => setImageFile(event.target.files?.[0] ?? null)}
+            className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700"
+          />
+          <p className="mt-1 text-xs text-slate-500">JPEG, PNG, or WebP. Maximum 5 MB.</p>
+        </div>
+        {(previewUrl || form.image) && (
+          <div className="h-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+            <img
+              src={previewUrl || form.image}
+              alt="Product preview"
+              className="h-full w-full object-contain"
+            />
+          </div>
+        )}
       </div>
       <FormInput as="textarea" label="Description" rows={2} className="h-auto py-2" maxLength={2000} value={form.description} onChange={(event) => update('description', event.target.value)} />
       <div className="grid gap-4 sm:grid-cols-2">
